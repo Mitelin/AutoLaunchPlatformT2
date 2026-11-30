@@ -4,7 +4,7 @@
     <OutputPath>bin\Release</OutputPath>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Plugin.cs;Resources.cs;Diagnostics.cs;PlatformT2.cs;LaunchOnce.cs;NamedStock.cs" />
+    <Compile Include="Plugin.cs;Resources.cs;Diagnostics.cs;PlatformT2.cs;LaunchOnce.cs;NamedStock.cs;RoundRobin.cs" />
     <Reference Include="$(Managed)\Unity.InputSystem.dll;$(Managed)\UnityEngine.PhysicsModule.dll" />
     <Reference Include="$(PLANET_CRAFTER_DIR)\BepInEx\core\0Harmony.dll" />
     <Reference Include="$(Managed)\mscorlib.dll;$(Managed)\netstandard.dll;$(Managed)\System.dll;$(Managed)\System.Core.dll;$(Managed)\Assembly-CSharp.dll;$(Managed)\UnityEngine.dll;$(Managed)\UnityEngine.CoreModule.dll;$(Managed)\Unity.Netcode.Runtime.dll;$(PLANET_CRAFTER_DIR)\BepInEx\core\BepInEx.dll" />
@@ -16,7 +16,7 @@
   </Target>
   <Target Name="Test">
     <MakeDir Directories="bin\Tests" />
-    <Csc Sources="Resources.cs;Tests\ResourcesTest.cs" TargetType="Exe" OutputAssembly="bin\Tests\ResourcesTest.exe" />
+    <Csc Sources="Resources.cs;RoundRobin.cs;Tests\ResourcesTest.cs" TargetType="Exe" OutputAssembly="bin\Tests\ResourcesTest.exe" />
     <Exec Command="&quot;bin\Tests\ResourcesTest.exe&quot;" />
   </Target>
   <Target Name="BuildCatalogueProbe">

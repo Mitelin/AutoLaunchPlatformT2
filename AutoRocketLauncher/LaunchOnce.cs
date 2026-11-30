@@ -9,21 +9,30 @@ namespace AutoRocketLauncher
 {
     internal static class LaunchOnce
     {
+        static UnityEngine.GameObject inFlight;
         internal static bool Solo()
         {
             var net = NetworkManager.Singleton;
             return net != null && net.IsListening && net.IsHost && net.ConnectedClientsIds.Count == 1;
         }
 
+        internal static Dictionary<string, int> Requirements(GroupItem group, bool unlocked)
+        {
+            if (group == null || !group.CanBeCraftedIn(DataConfig.CraftableIn.CraftRocket) ||
+                !group.GetCraftedInWorld() || !Diagnostics.IsVisible(group, unlocked)) return null;
+            var recipe = group.GetRecipe();
+            var parts = recipe == null ? null : recipe.GetIngredientsGroupInRecipe();
+            if (parts == null || parts.Count == 0 || parts.Any(p => p == null)) return null;
+            return parts.GroupBy(p => p.GetId()).ToDictionary(g => g.Key, g => g.Count());
+        }
+
         internal static string Attempt(WorldObjectsHandler world, PlanetData planet, int[] pads,
-                                       GroupItem group, bool unlocked, ILaunchStock stock, Action disarm)
+                                       GroupItem group, bool unlocked, ILaunchStock stock, Action beforeAttempt, Action confirmed)
         {
             if (!Solo() || pads.Length != 1) return "Waiting for a local host alone with exactly one T2 on this planet.";
-            if (group == null || !group.CanBeCraftedIn(DataConfig.CraftableIn.CraftRocket) ||
-                !group.GetCraftedInWorld() || !Diagnostics.IsVisible(group, unlocked)) return "Selected rocket unavailable.";
-            var parts = group.GetRecipe() == null ? null : group.GetRecipe().GetIngredientsGroupInRecipe();
-            if (parts == null || parts.Count == 0 || parts.Any(p => p == null)) return "Invalid rocket recipe.";
-            var plan = stock.Select(parts.GroupBy(p => p.GetId()).ToDictionary(g => g.Key, g => g.Count()));
+            var needs = Requirements(group, unlocked);
+            if (needs == null) return "Selected rocket unavailable or invalid recipe.";
+            var plan = stock.Select(needs);
             if (plan == null) return "Waiting for the complete recipe: " + group.GetId();
             var pad = world.GetWorldObjectViaId(pads[0]);
             var go = pad == null ? null : pad.GetGameObject();
@@ -35,14 +44,14 @@ namespace AutoRocketLauncher
             var pos = crafter.GetSpawnPosition();
             if (pos == Vector3.zero || (pos - button.locationGameObject.transform.position).sqrMagnitude >= 1e-7f)
                 return "T2 construction and launch locations do not match.";
-            if (world.GetWorldObjectAtPosition(pos) != null ||
+            if ((inFlight != null && inFlight.activeInHierarchy) || world.GetWorldObjectAtPosition(pos) != null ||
                 Physics.OverlapSphere(pos, 20f).Any(c => c.GetComponentInParent<MachineRocket>() != null || c.GetComponent<GhostFx>() != null))
                 return "Waiting for an empty launchpad.";
             if (Managers.GetManager<WindowsHandler>().GetHasUiOpen() || PlayerBuilder.IsDuringConstruction)
                 return "Waiting for construction and menus to close.";
 
             // All following steps run synchronously on the host main thread. No callback, save or drone tick between them.
-            disarm();
+            beforeAttempt();
             var payment = new RecipePayment();
             WorldObject rocket = null;
             bool accepted = false, sending = false;
@@ -59,6 +68,7 @@ namespace AutoRocketLauncher
                 accepted = button.SendRocket();
                 sending = false;
                 if (!accepted) return "Vanilla SendRocket rejected the launch; rolling back.";
+                inFlight = spawned;
             }
             finally
             {
@@ -79,9 +89,13 @@ namespace AutoRocketLauncher
             PlatformT2.Log.LogInfo("Launch confirmed by SendRocket: " + group.GetId() + " #" + rocket.GetId()
                 + ", T2 #" + pads[0] + ", charged " + payment.Detached.Count + " items.");
             // Solo equivalent of the successful vanilla SendInSpaceClientRpc.
-            button.IgniteRocket();
-            world.AddOneToTotalCraft();
-            return "One launch completed; disarmed.";
+            try
+            {
+                button.IgniteRocket();
+                world.AddOneToTotalCraft();
+            }
+            finally { confirmed(); }
+            return "One launch completed.";
         }
     }
 }

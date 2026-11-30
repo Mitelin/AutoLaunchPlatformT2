@@ -1,8 +1,26 @@
-# Auto Rocket Launcher 0.3.1 – Launch Platform T2
+# Auto Rocket Launcher 0.4.0 – Launch Platform T2
 
 Plugin registruje samostatnou stavbu `MitelinAutoLaunchPlatformT2` jako kopii původní plošiny se stejným modelem, ikonou, receptem, pravidly odemčení a ručními ovládacími prvky. T1 se nemění. Ve výchozím stavu mod pouze čte sklady. Na výslovný pokyn může postavit a odpálit jednu raketu z označených beden; nepoužívá batoh ani neupravuje logistiku.
 
-## První automatický odpal
+## Opakované odpaly: Round Robin
+
+Výchozí režim je stále `OneShot`. Pro opakované odpaly nastav při ukončené hře v `BepInEx\config\mitelin.planetcrafter.autorocketlauncher.cfg` například:
+
+```ini
+[Automation]
+Mode = RoundRobin
+Plan = RocketHeat1:10,RocketPressure1:50
+```
+
+`Ctrl+Shift+F10` plán spustí nebo pozastaví. Po každém potvrzeném odpalu začne výběr u následujícího ID; zamčené rakety a rakety bez materiálu přeskočí. Pokud nemá materiál žádná, čeká na běžné doplnění beden drony. Novou raketu nezačne vyrábět, dokud předchozí automaticky vypuštěná raketa nezmizí. Ostatní podmínky (hostitel bez dalších klientů, jedna T2 na planetě, prázdná plošina) zůstávají.
+
+Číslo je **celkový cíl daného typu pro tento uložený svět**, ne počet na jedno stisknutí. `:0` typ vypne, `:*` znamená bez limitu. Např. po 3 úspěšných odpalech z cíle 10 zbývá 7. Zvýšení cíle přidá další práci; změna pořadí ani odebrání typu dosavadní počty nevynuluje. Jednorázové a ruční odpaly se do plánu nepočítají. Po načtení hry musíš plán znovu zapnout klávesami. Log ukazuje průběh `ID dokončeno/cíl`.
+
+Postup a poslední obsloužený typ jsou v `BepInEx\config\mitelin.planetcrafter.autorocketlauncher\slot-*.state` podle názvu save slotu, nikoli ve vanilkovém savu. Zálohuj a obnovuj společně se světem; nový svět se stejným názvem sdílí starý stav, jinak pojmenovaná kopie ho automaticky nezdědí. Pokud hra spadne mezi zaznamenáním záměru a výsledku odpalu, mod odmítne další běh plánu a vypíše soubor do logu. Neodstraňuj ho pro automatický retry; obnov odpovídající zálohu světa a stavu.
+
+**První test plánovače:** na kopii světa nastav `Plan = RocketPressure1:1,RocketHeat1:1`, připrav nejprve jen materiál na teplotní raketu a zapni plán. Očekávání: tepelná raketa odstartuje bez čekání na tlakovou, log ukáže `RocketHeat1 1/1`. Doplň materiál na tlakovou: má odstartovat právě jednou a plán se vypne. Po reloadu ani doplnění dalších materiálů nesmí stejný plán překročit `1/1`.
+
+## První automatický odpal v režimu OneShot
 
 1. Zálohuj svět a použij jeho testovací kopii. Spusť hru s modem, hraj sám jako hostitel, na aktuální planetě nech jedinou T2. Plošina musí být načtená a prázdná. Ukonči režim stavění a zavři všechna herní okna.
 2. Výchozí volba `[Automation] RocketId = RocketHeat1` potřebuje na ověřeném buildu `.rocket Alloy` × 2, `.rocket Cobalt` × 3 a `.rocket RocketEngine` × 1. Mod sám vždy čte skutečný recept.
@@ -42,6 +60,7 @@ Projekt používá lokální reference hry, frameworkový MSBuild a jeho C# komp
 - **Test hráče, Prime, 30. 11. 2026 (0.2.0):** hráč postavil T2 a ohlásil úspěšný ruční odpal. Log nezávisle potvrdil přechod od čekání na T2 ke skenu, potom nalezení prázdné `.rocket Iron` a po vložení `available Iron: 3` (0 jiných/zamčených). Sken načetl 21 receptů stanice; žádný zatím neměl kompletní sadu materiálů. Ruční odpal není potvrzením automatického odpalu.
 - **Test úplného receptu, stejný svět:** při `Alloy 2/2, Cobalt 2/3, RocketReactor 1/1` byl `RocketHeat1` správně označen `missing materials`. Po přidání jediného kobaltu log potvrdil `recipe RocketHeat1: materials ready; Alloy 2/2, Cobalt 3/3, RocketReactor 1/1`. Motor se načetl z bedny `.rocket RocketEngine`. Ověřeno vyhodnocení receptu, nikoli automatická výroba nebo odpal.
 - **T2:** při inicializaci `StaticDataHandler.LoadStaticData` se registruje samostatná definice a prefab, nikoli nová položka nad stejným klíčem prefabu. Test v Unity nad reálným stavebním katalogem potvrdil název `Launch Platform T2`, shodu všech 9 ingrediencí, samostatné mapování T1 a T2 a přítomnost komponent craftingu i odpalu v instanci kopie. Nešlo o test umístění do hráčova světa.
-- **M4, jednorázový režim:** místo `CraftManager.TryToCraftInWorld` (kontroluje batoh) používá adaptér stejné hostitelské operace pro vytvoření a umístění světového objektu. Před platbou ověří identitu rakety v místě odpalu, dočasně vyjme přesné instance ingrediencí a očekává `SendRocket() == true`. Při odmítnutí zruší vlastní raketu a vrátí vyjmuté instance; při úspěchu dokončí platbu a volá vanilkové `IgniteRocket()`. Ve verzi 0.3.1 hráč potvrdil automatický odpal, vanilkový herní účinek a odmítnutí dalšího odpalu bez surovin. Opakované plánování, multiplayer a trvalé počty nejsou implementované.
+- **M4, jednorázový režim:** místo `CraftManager.TryToCraftInWorld` (kontroluje batoh) používá adaptér stejné hostitelské operace pro vytvoření a umístění světového objektu. Před platbou ověří identitu rakety v místě odpalu, dočasně vyjme přesné instance ingrediencí a očekává `SendRocket() == true`. Při odmítnutí zruší vlastní raketu a vrátí vyjmuté instance; při úspěchu dokončí platbu a volá vanilkové `IgniteRocket()`. Ve verzi 0.3.1 hráč potvrdil automatický odpal, vanilkový herní účinek a odmítnutí dalšího odpalu bez surovin.
+- **M5, Round Robin:** automatické testy ověřily přeskočení nedostupného typu, pořadí po reloadu, limity 10/50, neomezené odpaly, oddělené sloty, nezapočtení odmítnutého startu a blokování při nejasném výsledku. Ve hře ověřeno načtení 0.4.0 s vypnutou automatikou. Celá víceraketová série v živém světě ještě není ověřená. Prioritní režimy ani multiplayer nejsou podporované.
 
 Technické reference (zkoumány pro orientaci, kód není převzatý): [AutoStore](https://github.com/akarnokd/ThePlanetCrafterMods/tree/e90edc20140278aee4a2ece2c62d9b630a2c9790/CheatAutoStore), [AutoLaunchRocket](https://github.com/akarnokd/ThePlanetCrafterMods/tree/e90edc20140278aee4a2ece2c62d9b630a2c9790/CheatAutoLaunchRocket), [CraftingEnabler](https://github.com/John-K/PlanetCrafterMods/tree/d31040e040d7304f2aeec5a262ee367879628edc/CraftingEnabler), [FixRocketReturn](https://github.com/mcnicki2002/PlanetCrafterMods/tree/f8b0ea4af3dadac093161d3862bc390bdd2f54fd/FixRocketReturn) (jiný druh rakety, ne potvrzení běžného startu).
