@@ -1,0 +1,26 @@
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Managed>$(PLANET_CRAFTER_DIR)\Planet Crafter_Data\Managed</Managed>
+    <OutputPath>bin\Release</OutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Plugin.cs;Resources.cs;Diagnostics.cs;PlatformT2.cs;LaunchOnce.cs;NamedStock.cs" />
+    <Reference Include="$(Managed)\Unity.InputSystem.dll;$(Managed)\UnityEngine.PhysicsModule.dll" />
+    <Reference Include="$(PLANET_CRAFTER_DIR)\BepInEx\core\0Harmony.dll" />
+    <Reference Include="$(Managed)\mscorlib.dll;$(Managed)\netstandard.dll;$(Managed)\System.dll;$(Managed)\System.Core.dll;$(Managed)\Assembly-CSharp.dll;$(Managed)\UnityEngine.dll;$(Managed)\UnityEngine.CoreModule.dll;$(Managed)\Unity.Netcode.Runtime.dll;$(PLANET_CRAFTER_DIR)\BepInEx\core\BepInEx.dll" />
+  </ItemGroup>
+  <Target Name="Build">
+    <Error Condition="!Exists('%(Reference.Identity)')" Text="Missing %(Reference.Identity). Set PLANET_CRAFTER_DIR to the game root." />
+    <MakeDir Directories="$(OutputPath)" />
+    <Csc Sources="@(Compile)" References="@(Reference)" TargetType="Library" OutputAssembly="$(OutputPath)\AutoRocketLauncher.dll" NoConfig="true" NoStandardLib="true" Optimize="true" />
+  </Target>
+  <Target Name="Test">
+    <MakeDir Directories="bin\Tests" />
+    <Csc Sources="Resources.cs;Tests\ResourcesTest.cs" TargetType="Exe" OutputAssembly="bin\Tests\ResourcesTest.exe" />
+    <Exec Command="&quot;bin\Tests\ResourcesTest.exe&quot;" />
+  </Target>
+  <Target Name="BuildCatalogueProbe">
+    <MakeDir Directories="bin\Tests" />
+    <Csc Sources="Tests\CatalogueProbe.cs;Resources.cs;NamedStock.cs" References="@(Reference)" TargetType="Library" OutputAssembly="bin\Tests\CatalogueProbe.dll" NoConfig="true" NoStandardLib="true" />
+  </Target>
+</Project>
